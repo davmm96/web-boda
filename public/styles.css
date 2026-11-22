@@ -389,6 +389,37 @@ html[lang="de"] .title-img--rsvp { --img: url(img/titulo-confirma-de.png); --ar:
 }
 .carousel__track img.is-active { opacity: 1; }
 
+/* Franja inferior de la polaroid: ‹ · · ● · · › (no tapa la foto) */
+.carousel__nav {
+  position: absolute; left: 14px; right: 14px; bottom: 0; height: 56px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.polaroid { position: relative; }
+.carousel__arrow {
+  width: 44px; height: 44px; border: 0; background: none; cursor: pointer;
+  color: var(--teal); font: 300 2rem/1 var(--serif); opacity: .75; transition: opacity .2s;
+}
+.carousel__arrow:hover { opacity: 1; }
+.carousel__dots { display: flex; gap: 7px; }
+.carousel__dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--teal); opacity: .22; transition: opacity .4s, transform .4s; }
+.carousel__dots i.is-active { opacity: .85; transform: scale(1.25); }
+
+/* Flechas a los lados de la foto: solo con ratón; al pasar por encima aparece una sombra suave y la flecha */
+.carousel__side { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .carousel__side {
+    display: flex; align-items: center; position: absolute; top: 0; bottom: 0; width: 22%; z-index: 1;
+    border: 0; padding: 0 4%; cursor: pointer; opacity: 0; transition: opacity .35s ease;
+    color: #fff; font: 300 2.6rem/1 var(--serif); text-shadow: 0 1px 6px rgba(0,0,0,.35);
+  }
+  .carousel__side--prev { left: 0; justify-content: flex-start; background: linear-gradient(90deg, rgba(0,0,0,.32), transparent); }
+  .carousel__side--next { right: 0; justify-content: flex-end; background: linear-gradient(270deg, rgba(0,0,0,.32), transparent); }
+  .carousel__side--prev::before { content: '‹'; }
+  .carousel__side--next::before { content: '›'; }
+  .carousel__side:hover, .carousel__side:focus-visible { opacity: 1; }
+  .carousel__nav { display: none; } /* con ratón bastan las flechas de los lados */
+}
+
 @media (max-width: 760px) {
   .welcome { grid-template-columns: 1fr; }
 }

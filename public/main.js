@@ -225,27 +225,47 @@
 
   // ---------- Carrusel de la polaroid ----------
   // Orden aleatorio en cada visita; pasa solo cada CAROUSEL_MS con un fundido.
-  // Al tocar la foto avanza y el temporizador vuelve a empezar
-  const CAROUSEL_MS = 10000;
+  // Se puede pasar con las flechas (a los lados de la foto con ratón, en la franja de abajo siempre),
+  // tocando la foto o deslizando el dedo; cada vez el temporizador vuelve a empezar
+  const CAROUSEL_MS = 20000;
   document.querySelectorAll('[data-carousel]').forEach((carousel) => {
-    const photos = [...carousel.querySelectorAll('img')];
+    const track = carousel.querySelector('.carousel__track');
+    const photos = [...track.querySelectorAll('img')];
     for (let i = photos.length - 1; i > 0; i--) { // baraja (Fisher-Yates)
       const j = Math.floor(Math.random() * (i + 1));
       [photos[i], photos[j]] = [photos[j], photos[i]];
     }
+    const dotsBox = carousel.querySelector('[data-carousel-dots]');
+    const dots = photos.map(() => dotsBox.appendChild(document.createElement('i')));
     let current = 0;
     let timer;
-    photos[0].classList.add('is-active');
     const show = (i) => {
       photos[current].classList.remove('is-active');
+      dots[current].classList.remove('is-active');
       current = (i + photos.length) % photos.length;
       photos[current].classList.add('is-active');
+      dots[current].classList.add('is-active');
+      photos[(current + 1) % photos.length].loading = 'eager'; // precarga la siguiente
     };
     const restart = () => {
       clearInterval(timer);
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(() => show(current + 1), CAROUSEL_MS);
     };
-    carousel.addEventListener('click', () => { show(current + 1); restart(); });
+    const go = (step) => { show(current + step); restart(); };
+    carousel.querySelectorAll('[data-carousel-prev]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); go(-1); }));
+    carousel.querySelectorAll('[data-carousel-next]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); go(1); }));
+    // Deslizar el dedo: a la izquierda = siguiente, a la derecha = anterior
+    let startX = null;
+    let swiped = false;
+    track.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; swiped = false; }, { passive: true });
+    track.addEventListener('touchend', (e) => {
+      if (startX === null) return;
+      const dx = e.changedTouches[0].clientX - startX;
+      startX = null;
+      if (Math.abs(dx) > 40) { swiped = true; go(dx < 0 ? 1 : -1); }
+    });
+    track.addEventListener('click', () => { if (!swiped) go(1); swiped = false; });
+    show(0);
     restart();
   });
 
