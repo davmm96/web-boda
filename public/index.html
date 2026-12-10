@@ -30,7 +30,7 @@
     const LOCKED = false;
     const PASSWORD = 'meular2027'; // ← contraseña para entrar mientras está bloqueada
     if (LOCKED && localStorage.getItem('unlocked') !== PASSWORD) document.documentElement.classList.add('locked');
-    document.documentElement.classList.add('js');
+    document.documentElement.classList.add('js', 'hero-pending'); // hero-pending: la portada se escribe al entrar (main.js)
     if (SHOW_INTRO) document.documentElement.classList.add('show-intro');
   </script>
 </head>

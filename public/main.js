@@ -42,6 +42,7 @@
     });
 
     updateGoogleCalendarLink();
+    titleReady = loadTitle(lang);
 
     // Todos los botones "Confirmar" llevan al formulario del idioma elegido
     // Se abren en una pestaña nueva (rel=noopener por seguridad), así la web de la boda sigue abierta
@@ -50,6 +51,72 @@
       a.target = '_blank';
       a.rel = 'noopener';
     });
+  }
+
+  // ---------- Título de la portada ----------
+  // SVG vectorizado por idioma (img/titulo-escrito-*.svg); se mete en la página para poder escribirlo trazo a trazo.
+  // Si no carga, se usa la imagen de siempre (.is-fallback en styles.css)
+  const titleSvgs = {};
+  let titleReady = Promise.resolve();
+  async function loadTitle(l) {
+    const box = document.querySelector('main .hero__title');
+    try {
+      titleSvgs[l] ??= fetch(`img/titulo-escrito-${l}.svg`).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); });
+      const svg = await titleSvgs[l];
+      if (lang !== l) return;
+      box.innerHTML = svg;
+      box.classList.remove('is-fallback');
+    } catch {
+      box.classList.add('is-fallback');
+    }
+  }
+
+  // ---------- Portada que se escribe al entrar ----------
+  // Título trazo a trazo → fecha → lugar → acuarela → cuenta atrás. ← AJUSTES (milisegundos, contados desde que empieza el título)
+  const HERO_MS = {
+    title: 4000,       // lo que tarda en escribirse el título entero
+    dateDelay: 4300,   // cuándo empieza a escribirse la fecha
+    placeDelay: 5900,  // cuándo empieza a escribirse el lugar
+    ink: 2000,         // lo que tarda en escribirse la fecha (y el lugar)
+    artDelay: 7800,    // cuándo empieza a aparecer la acuarela
+    art: 2600,         // lo que tarda en aparecer la acuarela
+    countdownDelay: 10100, // cuándo aparece la cuenta atrás (con su fondo azul), al terminar la acuarela
+    countdown: 1000,   // lo que tarda en aparecer la cuenta atrás
+    introStart: 0,     // con el sobre: cuándo empieza, desde que la invitación empieza a crecer
+  };
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function playHero() {
+    if (reduceMotion) { root.classList.remove('hero-pending'); return; }
+    const vars = { '--ink-ms': HERO_MS.ink, '--date-delay': HERO_MS.dateDelay, '--place-delay': HERO_MS.placeDelay, '--art-ms': HERO_MS.art, '--art-delay': HERO_MS.artDelay, '--countdown-ms': HERO_MS.countdown, '--countdown-delay': HERO_MS.countdownDelay };
+    Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, `${v}ms`));
+    root.classList.add('hero-play');
+
+    // Título: los trazos de la máscara se dibujan uno tras otro (de izquierda a derecha), cada uno a la misma
+    // velocidad; al final aparece el título entero por encima, para rellenar lo que los trazos no cubren.
+    // La invitación del sobre usa la misma máscara, así que se escribe a la vez
+    const svg = document.querySelector('main .hero__title svg');
+    if (svg) {
+      const paths = [...svg.querySelectorAll('.tw-strokes path')];
+      const lengths = paths.map((path) => path.getTotalLength());
+      const total = lengths.reduce((a, b) => a + b, 0);
+      let t = 0;
+      paths.forEach((path, i) => {
+        const duration = HERO_MS.title * lengths[i] / total;
+        path.animate([
+          { offset: 0, strokeDashoffset: 1, strokeOpacity: 0 },
+          { offset: .001, strokeDashoffset: .999, strokeOpacity: 1 },
+          { offset: 1, strokeDashoffset: 0, strokeOpacity: 1 },
+        ], { delay: t, duration, fill: 'both' });
+        t += duration;
+      });
+      document.querySelectorAll('.hero__title .tw-full').forEach((full) => full.animate(
+        [{ opacity: 0 }, { opacity: 1 }],
+        { delay: HERO_MS.title - 300, duration: 600, fill: 'both' },
+      ));
+    }
+    const end = Math.max(HERO_MS.title + 300, HERO_MS.placeDelay + HERO_MS.ink, HERO_MS.artDelay + HERO_MS.art, HERO_MS.countdownDelay + HERO_MS.countdown);
+    setTimeout(() => root.classList.remove('hero-pending'), end + 50);
   }
 
   // ---------- Añadir al calendario ----------
@@ -122,8 +189,9 @@
     const nav = document.querySelector('body > .nav');
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (reduceMotion) {
       root.classList.remove('show-intro');
+      playHero();
       return;
     }
 
@@ -131,6 +199,7 @@
     history.scrollRestoration = 'manual';
     window.scrollTo(0, 0);
 
+    await titleReady; // el título tiene que estar ya en la página para copiarlo
     // Copia de lo que se ve al abrir la web (portada y cuenta atrás), ya traducida y sin el menú.
     // Deja arriba el hueco del menú para que, al final, todo quede en el mismo sitio que en la web real.
     // Sin ids ni data-*, para que el resto del código no la confunda con la web real
@@ -177,6 +246,7 @@
     // Un solo movimiento: sube acelerando y, sin frenar, sigue subiendo mientras crece y se posa a pantalla completa.
     // Cuando empieza a crecer, el sobre se desvanece y el recorte inferior de la tarjeta se va soltando
     setTimeout(() => intro.classList.add('is-dissolving'), INTRO_MS.card * RISE_SHARE);
+    setTimeout(playHero, INTRO_MS.card * RISE_SHARE + HERO_MS.introStart); // la portada se escribe mientras crece
     if (!document.body.classList.contains('paper')) paper.animate([{ opacity: .5 }, { opacity: 0 }], {
       delay: INTRO_MS.card * RISE_SHARE,
       duration: INTRO_MS.card * (1 - RISE_SHARE),
@@ -283,4 +353,5 @@
   setLang(pickInitialLang());
   tick();
   if (root.classList.contains('show-intro')) playIntro(); // después de traducir, para copiar los textos ya traducidos
+  else titleReady.then(() => setTimeout(playHero, 300));
 })();
